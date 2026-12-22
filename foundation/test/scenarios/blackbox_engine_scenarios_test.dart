@@ -31,11 +31,13 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:fiber_blackbox/fiber_blackbox.dart';
+import 'package:fiber_blackbox/gen/database/tables.g.dart';
 import 'package:fiber_chrono/fiber_chrono.dart';
 import 'package:fiber_database/testing.dart';
 import 'package:fiber_log/fiber_log.dart';
 import 'package:fiber_parity/fiber_parity.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart';
 
 final DateTime _start = DateTime.utc(2026, 12, 21, 10);
 
@@ -59,6 +61,26 @@ bool _recordAt(DateTime now, Object error, {CrashKind kind = CrashKind.dart, boo
 );
 
 List<Crash> _read([CrashQuery query = const CrashQuery()]) => CrashSelection(query).value;
+
+final MemoryKeyStore _keys = MemoryKeyStore();
+
+/// Starts the engine at [now] on [database], which a later start opens again.
+Future<void> _launchAt(
+  DateTime now, {
+  required CommonDatabase database,
+  BlackboxOptions options = const BlackboxOptions(),
+}) =>
+    withClock(Clock.fixed(now), () => BlackboxEngine.instance.start(options: options, database: database, keys: _keys));
+
+/// Keeps a crash recorded at the first launch in [database], then stops the
+/// engine as the app closes.
+Future<void> _keepOldCrash(CommonDatabase database) async {
+  final held = await BlackboxTables.open(database: database, keys: _keys);
+  addTearDown(held.close);
+  await _launchAt(_start, database: database);
+  _recordAt(_start, StateError('old'));
+  await BlackboxEngine.instance.stop();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -406,6 +428,62 @@ void main() {
     // Assert
     expect(full, 2);
     expect(_read().single.message, 'Bad state: d');
+  });
+
+  test('a crash older than 30 days is deleted at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCrash(database);
+
+    // Act
+    await _launchAt(_start.add(const Duration(days: 31)), database: database);
+
+    // Assert
+    expect(_read(), isEmpty);
+  });
+
+  test('a crash of the last 30 days is kept at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCrash(database);
+
+    // Act
+    await _launchAt(_start.add(const Duration(days: 29)), database: database);
+
+    // Assert
+    expect(_read().single.message, 'Bad state: old');
+  });
+
+  test('a keepFor of 7 days deletes a crash of 8 days ago at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCrash(database);
+
+    // Act
+    await _launchAt(
+      _start.add(const Duration(days: 8)),
+      database: database,
+      options: const BlackboxOptions(keepFor: Duration(days: 7)),
+    );
+
+    // Assert
+    expect(_read(), isEmpty);
+  });
+
+  test('a keepFor of 7 days keeps a crash of 6 days ago at the next start', () async {
+    // Arrange
+    final database = inMemoryDatabase();
+    await _keepOldCrash(database);
+
+    // Act
+    await _launchAt(
+      _start.add(const Duration(days: 6)),
+      database: database,
+      options: const BlackboxOptions(keepFor: Duration(days: 7)),
+    );
+
+    // Assert
+    expect(_read().single.message, 'Bad state: old');
   });
 
   test('a table that cannot be read fails as unavailable, and a crash is then lost', () async {

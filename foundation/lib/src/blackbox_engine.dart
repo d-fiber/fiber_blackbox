@@ -110,6 +110,7 @@ final class BlackboxEngine {
     final store = BlackboxStore(await BlackboxTables.open(database: database, keys: keys));
     _options = options;
     blackboxSlot.store = store;
+    _trim(store);
     Logan.uncaughtListeners.add(_onUncaught);
     _isRecording.value = true;
     final early = [..._early];
@@ -224,6 +225,14 @@ final class BlackboxEngine {
     } on Object catch (failure, stackTrace) {
       _print(message: 'A crash could not be written.', failure: failure, stackTrace: stackTrace);
       return false;
+    }
+  }
+
+  void _trim(BlackboxStore store) {
+    try {
+      store.trim(before: clock.now().subtract(_options.effectiveKeepFor), max: _options.maxCrashes);
+    } on Object catch (failure, stackTrace) {
+      _print(message: 'The old crashes could not be deleted.', failure: failure, stackTrace: stackTrace);
     }
   }
 
