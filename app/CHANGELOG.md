@@ -1,3 +1,7 @@
+## 1.0.2
+
+* Requires `fiber_blackbox` 2.0.1 or later, its latest version, and tests with `fiber_database` 2.0.1. The API is unchanged.
+
 ## 1.0.1
 
 * Requires `fiber_blackbox` 1.0.1 and `fiber_database` 1.2.2 or later, their latest versions.
