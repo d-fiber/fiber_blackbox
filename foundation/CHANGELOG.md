@@ -1,3 +1,9 @@
+## 2.0.2
+
+* Fixes `BlackboxEngine.record` for an error thrown again, such as a `const` error or a cached one: it is kept each time it is thrown from elsewhere, instead of once per launch. One throw that reaches two handlers, at the same stack trace, is still kept once.
+* Fixes the cut of a long message or stack: it never ends on half of a character outside the Basic Multilingual Plane, such as an emoji, which was stored as U+FFFD.
+* Requires `fiber_chrono` 2.0.2 or later, its latest version.
+
 ## 2.0.1
 
 * Requires `fiber_chrono` 2.0.1, `fiber_log` 4.0.0 and `fiber_database` 2.0.1 or later, their latest versions. The crashes and their API are unchanged.

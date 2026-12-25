@@ -56,10 +56,43 @@ Future<void> _startAt(DateTime now, {BlackboxOptions options = const BlackboxOpt
   () => BlackboxEngine.instance.start(options: options, database: inMemoryDatabase(), keys: MemoryKeyStore()),
 );
 
-bool _recordAt(DateTime now, Object error, {CrashKind kind = CrashKind.dart, bool isFatal = false}) => withClock(
+bool _recordAt(
+  DateTime now,
+  Object error, {
+  CrashKind kind = CrashKind.dart,
+  bool isFatal = false,
+  StackTrace? stackTrace,
+}) => withClock(
   Clock.fixed(now),
-  () => BlackboxEngine.instance.record(error: error, stackTrace: StackTrace.current, kind: kind, isFatal: isFatal),
+  () => BlackboxEngine.instance.record(
+    error: error,
+    stackTrace: stackTrace ?? StackTrace.current,
+    kind: kind,
+    isFatal: isFatal,
+  ),
 );
+
+/// An error whose message is [text].
+final class _Said implements Exception {
+  final String text;
+
+  const _Said(this.text);
+
+  @override
+  String toString() => text;
+}
+
+void _throwBadFormat() => throw const FormatException('bad');
+
+/// The error [thrower] throws.
+Object _caught(void Function() thrower) {
+  try {
+    thrower();
+  } on Object catch (error) {
+    return error;
+  }
+  throw StateError('nothing thrown');
+}
 
 List<Crash> _read([CrashQuery query = const CrashQuery()]) => CrashSelection(query).value;
 
@@ -159,10 +192,11 @@ void main() {
     // Arrange
     await _startAt(_start);
     final error = StateError('twice');
+    final stackTrace = StackTrace.current;
 
     // Act
-    final first = _recordAt(_start, error);
-    final second = _recordAt(_start, error);
+    final first = _recordAt(_start, error, stackTrace: stackTrace);
+    final second = _recordAt(_start, error, stackTrace: stackTrace);
 
     // Assert
     expect([first, second], [true, false]);
@@ -621,6 +655,34 @@ void main() {
     final crashes = _read();
     expect(crashes, hasLength(5));
     expect(crashes.first.message, contains('burst 39'));
+  });
+
+  test('the same const error thrown twice from two places is kept twice', () async {
+    // Arrange
+    await _startAt(_start);
+    final first = _caught(_throwBadFormat);
+    final second = _caught(_throwBadFormat);
+
+    // Act
+    _recordAt(_start, first);
+    final isSecondKept = _recordAt(_start.add(const Duration(minutes: 10)), second);
+
+    // Assert
+    expect(isSecondKept, isTrue);
+    expect(_read(), hasLength(2));
+  });
+
+  test('a message cut at its most characters never ends on half an emoji', () async {
+    // Arrange
+    await _startAt(_start);
+    final message = '${'a' * (CrashReport.maxMessage - 1)}\u{1F600}';
+
+    // Act
+    _recordAt(_start, _Said(message));
+    final stored = _read().single.message;
+
+    // Assert
+    expect(stored, 'a' * (CrashReport.maxMessage - 1));
   });
 }
 
