@@ -1,6 +1,6 @@
 name: fiber_blackbox
 description: "The table, records and capture of the crashes of a Flutter app, Dart and native, with the service call and device context of each, kept encrypted on the device."
-version: 1.0.1
+version: 1.0.2
 repository: https://github.com/d-fiber/fiber_blackbox
 issue_tracker: https://github.com/d-fiber/fiber_blackbox/issues
 

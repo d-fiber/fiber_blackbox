@@ -77,6 +77,8 @@ final class BlackboxEngine {
   DateTime? _windowStart;
   int _inWindow = 0;
   int _dropped = 0;
+  Future<void>? _starting;
+  int _generation = 0;
 
   /// Whether crashes are captured now, and as it changes.
   Observable<bool> get isRecording => _isRecording.observable();
@@ -88,7 +90,9 @@ final class BlackboxEngine {
   /// A `keepFor` longer than 30 days keeps the crashes 30 days and writes a
   /// warning to the logs. [database] and [keys] replace the database file
   /// and the key store of the system, for a test. Calling it while started
-  /// does nothing.
+  /// does nothing, and calling it while a start is opening the table waits
+  /// for that start. A [stop] asked while the table opens wins: the table
+  /// is closed again and nothing is captured.
   ///
   /// Throws a [BlackboxException] of code [BlackboxErrorCode.invalidOptions]
   /// for a `keepFor` that is not positive, or a `maxCrashes` or a
@@ -100,14 +104,35 @@ final class BlackboxEngine {
     DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
   }) async {
     _check(options);
+    final starting = _starting;
+    if (starting != null) return starting;
     if (blackboxSlot.store != null || !options.isEnabled) return;
+    final opening = _open(options: options, database: database, keys: keys);
+    _starting = opening;
+    try {
+      await opening;
+    } finally {
+      _starting = null;
+    }
+  }
+
+  Future<void> _open({
+    required BlackboxOptions options,
+    required CommonDatabase? database,
+    required DatabaseKeyStore keys,
+  }) async {
     if (options.keepFor > BlackboxOptions.maxKeepFor) {
       Logan.warning(
         message: 'The crashes are kept 30 days at most: keepFor of ${options.keepFor.inDays} days was shortened.',
         tag: logTag,
       );
     }
+    final generation = _generation;
     final store = BlackboxStore(await BlackboxTables.open(database: database, keys: keys));
+    if (generation != _generation) {
+      await _close(store);
+      return;
+    }
     _options = options;
     blackboxSlot.store = store;
     _trim(store);
@@ -123,8 +148,9 @@ final class BlackboxEngine {
   /// was kept.
   ///
   /// An error already recorded, or past `BlackboxOptions.maxPerMinute` in
-  /// the last minute, is not kept again. Before the start, the first
-  /// crashes are kept in memory and written at the start.
+  /// the last minute, is not kept again; a clock set back starts a new
+  /// minute. Before the start, the first crashes are kept in memory and
+  /// written at the start.
   bool record({
     required Object error,
     required StackTrace? stackTrace,
@@ -168,6 +194,7 @@ final class BlackboxEngine {
   /// Stops the capture and closes the table. Does nothing while stopped,
   /// and never throws.
   Future<void> stop() async {
+    _generation++;
     Logan.uncaughtListeners.remove(_onUncaught);
     _isRecording.value = false;
     _windowStart = null;
@@ -176,6 +203,10 @@ final class BlackboxEngine {
     final store = blackboxSlot.store;
     if (store == null) return;
     blackboxSlot.store = null;
+    await _close(store);
+  }
+
+  static Future<void> _close(BlackboxStore store) async {
     try {
       await store.close();
     } on Object catch (failure, stackTrace) {
@@ -196,7 +227,7 @@ final class BlackboxEngine {
   bool _isInRate() {
     final now = clock.now();
     final start = _windowStart;
-    if (start == null || now.difference(start) >= const Duration(minutes: 1)) {
+    if (start == null || now.isBefore(start) || now.difference(start) >= const Duration(minutes: 1)) {
       if (_dropped > 0) {
         Logan.warning(
           message: '$_dropped crashes were not kept: more than ${_options.maxPerMinute} in a minute.',

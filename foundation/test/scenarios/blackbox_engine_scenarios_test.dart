@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:clock/clock.dart';
 import 'package:fiber_blackbox/fiber_blackbox.dart';
@@ -245,6 +246,7 @@ void main() {
     expect(crashes.first.platform, CrashPlatform.ios);
     expect(crashes.first.context.isOffline, isTrue);
     expect(crashes.first.message, isEmpty);
+    expect(crashes.last.kind, CrashKind.nativeException);
     expect(crashes.last.message, 'closed');
     expect(crashes.last.stack, 'at Main.run');
     expect(crashes.last.context, DeviceSnapshot.unknown);
@@ -508,4 +510,119 @@ void main() {
     expect((failure as BlackboxException?)?.code, BlackboxErrorCode.unavailable);
     expect(isKept, isFalse);
   });
+
+  test('a native line whose time is not a date is skipped, and the lines around it are kept', () async {
+    // Arrange
+    await _startAt(_start);
+    final text = [
+      _nativeLine(time: 9000000000000000, type: 'SIGSEGV'),
+      _nativeLine(time: _start.millisecondsSinceEpoch, type: 'SIGABRT'),
+      _nativeLine(time: -9000000000000000, type: 'SIGBUS'),
+    ].join('\n');
+
+    // Act
+    final written = withClock(Clock.fixed(_start), () => BlackboxEngine.instance.ingest(text));
+
+    // Assert
+    expect(written, 1);
+    expect(_read().single.type, 'SIGABRT');
+  });
+
+  test('a native crash file of random lines never throws', () async {
+    // Arrange
+    await _startAt(_start);
+    final random = Random(162);
+    final values = <Object?>[
+      null,
+      true,
+      'signal',
+      'nativeException',
+      -1,
+      0,
+      1.5,
+      9007199254740992,
+      -9000000000000000,
+      9000000000000000,
+      _start.millisecondsSinceEpoch,
+      '\u0000',
+      '\uD800',
+      <Object?>[],
+      <String, Object?>{'batteryLevel': 'full'},
+    ];
+    Object? pick() => values[random.nextInt(values.length)];
+    final lines = [
+      for (var index = 0; index < 500; index++)
+        jsonEncode({'kind': pick(), 'type': pick(), 'time': pick(), 'message': pick(), 'context': pick()}),
+    ];
+
+    // Act
+    int act() => withClock(Clock.fixed(_start), () => BlackboxEngine.instance.ingest(lines.join('\n')));
+
+    // Assert
+    expect(act, returnsNormally);
+  });
+
+  test('a clock set back starts a new minute for the rate of the crashes', () async {
+    // Arrange
+    await _startAt(_start, options: const BlackboxOptions(maxPerMinute: 1));
+    _recordAt(_start, StateError('first'));
+    final setBack = _start.subtract(const Duration(hours: 1));
+
+    // Act
+    final isFirstAfterSetBackKept = _recordAt(setBack, StateError('second'));
+    final isLaterKept = _recordAt(setBack.add(const Duration(minutes: 5)), StateError('third'));
+
+    // Assert
+    expect(isFirstAfterSetBackKept, isTrue);
+    expect(isLaterKept, isTrue);
+  });
+
+  test('two starts at once leave a single listener of uncaught errors, and none once stopped', () async {
+    // Arrange
+    final before = Logan.uncaughtListeners.length;
+    final first = _startAt(_start);
+    final second = _startAt(_start);
+    await Future.wait([first, second]);
+    final whileStarted = Logan.uncaughtListeners.length;
+
+    // Act
+    await BlackboxEngine.instance.stop();
+
+    // Assert
+    expect(whileStarted, before + 1);
+    expect(Logan.uncaughtListeners, hasLength(before));
+  });
+
+  test('a stop asked while the start opens the table leaves the capture stopped', () async {
+    // Arrange
+    final before = Logan.uncaughtListeners.length;
+    final starting = _startAt(_start);
+
+    // Act
+    await BlackboxEngine.instance.stop();
+    await starting;
+
+    // Assert
+    expect(BlackboxEngine.instance.isRecording.value, isFalse);
+    expect(Logan.uncaughtListeners, hasLength(before));
+    expect(_read, throwsA(isA<BlackboxException>()));
+  });
+
+  test('the crashes kept never pass maxCrashes, even in a burst', () async {
+    // Arrange
+    await _startAt(_start, options: const BlackboxOptions(maxCrashes: 5, maxPerMinute: 1000));
+
+    // Act
+    for (var index = 0; index < 40; index++) {
+      _recordAt(_start, StateError('burst $index'));
+    }
+
+    // Assert
+    final crashes = _read();
+    expect(crashes, hasLength(5));
+    expect(crashes.first.message, contains('burst 39'));
+  });
 }
+
+String _nativeLine({required int time, required String type}) =>
+    jsonEncode({'kind': 'signal', 'type': type, 'time': time, 'message': 'segfault'});
