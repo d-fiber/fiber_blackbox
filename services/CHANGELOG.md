@@ -1,3 +1,7 @@
+## 2.0.1
+
+* Requires `fiber_blackbox` 2.0.2 and `fiber_chrono` 2.0.2 or later, their latest versions: a `const` error thrown again is kept, a cut never ends on half a character, and the slow-call warnings come back after a clock set back. The API is unchanged.
+
 ## 2.0.0
 
 ### Breaking changes
