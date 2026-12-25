@@ -1,3 +1,7 @@
+## 2.0.1
+
+* Requires `fiber_chrono` 2.0.1, `fiber_log` 4.0.0 and `fiber_database` 2.0.1 or later, their latest versions. The crashes and their API are unchanged.
+
 ## 2.0.0
 
 ### Breaking changes
