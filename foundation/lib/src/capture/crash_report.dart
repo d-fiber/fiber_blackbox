@@ -123,7 +123,14 @@ final class CrashReport with Parity {
     }
   }
 
-  static String _cut(String text, int max) => text.length <= max ? text : text.substring(0, max);
+  /// [text] cut to [max] code units, one fewer when the cut would split a
+  /// surrogate pair.
+  static String _cut(String text, int max) {
+    if (text.length <= max) return text;
+    return text.substring(0, _isHighSurrogate(text.codeUnitAt(max - 1)) ? max - 1 : max);
+  }
+
+  static bool _isHighSurrogate(int code) => code >= 0xd800 && code <= 0xdbff;
 
   @override
   void props(ParityProps props) => props

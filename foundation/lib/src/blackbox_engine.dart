@@ -72,7 +72,7 @@ final class BlackboxEngine {
 
   final ObservableBoolean _isRecording = ObservableBoolean();
   final List<CrashReport> _early = [];
-  final Expando<bool> _recorded = Expando('an error already recorded');
+  final Expando<Set<String>> _recorded = Expando('the stack traces an error was already recorded at');
   BlackboxOptions _options = const BlackboxOptions();
   DateTime? _windowStart;
   int _inWindow = 0;
@@ -147,20 +147,19 @@ final class BlackboxEngine {
   /// it went out of and the device of the moment, and answers whether it
   /// was kept.
   ///
-  /// An error already recorded, or past `BlackboxOptions.maxPerMinute` in
-  /// the last minute, is not kept again; a clock set back starts a new
-  /// minute. Before the start, the first crashes are kept in memory and
-  /// written at the start.
+  /// An error already recorded at the same stack trace, as one throw that
+  /// reaches two handlers, is not kept again; the same error thrown again
+  /// elsewhere, such as a `const` one, is. Past
+  /// `BlackboxOptions.maxPerMinute` in the last minute, a crash is not kept;
+  /// a clock set back starts a new minute. Before the start, the first
+  /// crashes are kept in memory and written at the start.
   bool record({
     required Object error,
     required StackTrace? stackTrace,
     required CrashKind kind,
     required bool isFatal,
   }) {
-    if (_isTaggable(error)) {
-      if (_recorded[error] ?? false) return false;
-      _recorded[error] = true;
-    }
+    if (_isTaggable(error) && !(_recorded[error] ??= {}).add('$stackTrace')) return false;
     return write(
       CrashReport.of(error: error, stackTrace: stackTrace, kind: kind, isFatal: isFatal, occurredAt: clock.now()),
     );
