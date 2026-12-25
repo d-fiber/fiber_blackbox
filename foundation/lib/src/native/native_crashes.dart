@@ -47,7 +47,8 @@ import 'package:fiber_chrono/fiber_chrono.dart';
 /// `kind` is `nativeException` or `signal`, `time` the milliseconds since
 /// the epoch, `context` what [nativeCrashContext] gave the native side last;
 /// `message` and `stack` are there when the native side knows them. A
-/// line cut by the death of the app, or that is not a crash, is skipped.
+/// line cut by the death of the app, that is not a crash, or whose `time`
+/// is not a date, is skipped.
 List<CrashReport> parseNativeCrashes(String text) => [
   for (final line in const LineSplitter().convert(text))
     if (_reportOf(line) case final report?) report,
@@ -56,6 +57,9 @@ List<CrashReport> parseNativeCrashes(String text) => [
 /// What the native side keeps to write with a crash: the device of
 /// [snapshot] as a JSON object.
 String nativeCrashContext(DeviceSnapshot snapshot) => jsonEncode(snapshot.toJson());
+
+/// The most milliseconds from the epoch a `DateTime` holds.
+const int _maxMilliseconds = 8640000000000000;
 
 CrashReport? _reportOf(String line) {
   final Object? json;
@@ -72,7 +76,7 @@ CrashReport? _reportOf(String line) {
   };
   final type = json['type'];
   final time = json['time'];
-  if (kind == null || type is! String || time is! int) return null;
+  if (kind == null || type is! String || time is! int || time.abs() > _maxMilliseconds) return null;
   final context = json['context'];
   final message = json['message'];
   final stack = json['stack'];
