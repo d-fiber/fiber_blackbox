@@ -41,11 +41,10 @@ final class EnginePage extends StatelessWidget {
     appBar: AppBar(title: const Text('Engine')),
     body: StreamBuilder<List<CrashGroup>>(
       stream: CrashSelection(const CrashQuery()).groups.stream,
-      builder: (context, snapshot) => ListView(
-        children: [
-          for (final group in snapshot.data ?? const <CrashGroup>[])
-            ListTile(title: Text(group.type), trailing: Text('${group.crashes}')),
-        ],
+      builder: (_, snapshot) => ListView(
+        children: (snapshot.data ?? const <CrashGroup>[])
+            .map((group) => ListTile(title: Text(group.type), trailing: Text('${group.crashes}')))
+            .toList(),
       ),
     ),
     floatingActionButton: const FloatingActionButton(

@@ -67,8 +67,8 @@ final class BlackboxOptions with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('isEnabled', isEnabled)
-    ..value('keepFor', keepFor)
-    ..value('maxCrashes', maxCrashes)
-    ..value('maxPerMinute', maxPerMinute);
+    ..value(name: 'isEnabled', value: isEnabled)
+    ..value(name: 'keepFor', value: keepFor)
+    ..value(name: 'maxCrashes', value: maxCrashes)
+    ..value(name: 'maxPerMinute', value: maxPerMinute);
 }

@@ -118,17 +118,17 @@ final class CrashQuery with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('from', from)
-    ..value('to', to)
-    ..value('kinds', kinds)
-    ..value('types', types)
-    ..value('isFatal', isFatal)
-    ..value('services', services)
-    ..value('method', method)
-    ..value('reachabilities', reachabilities)
-    ..value('isPowerSaving', isPowerSaving)
-    ..value('maxBatteryLevel', maxBatteryLevel)
-    ..value('isForeground', isForeground)
-    ..value('order', order)
-    ..value('limit', limit);
+    ..value(name: 'from', value: from)
+    ..value(name: 'to', value: to)
+    ..value(name: 'kinds', value: kinds)
+    ..value(name: 'types', value: types)
+    ..value(name: 'isFatal', value: isFatal)
+    ..value(name: 'services', value: services)
+    ..value(name: 'method', value: method)
+    ..value(name: 'reachabilities', value: reachabilities)
+    ..value(name: 'isPowerSaving', value: isPowerSaving)
+    ..value(name: 'maxBatteryLevel', value: maxBatteryLevel)
+    ..value(name: 'isForeground', value: isForeground)
+    ..value(name: 'order', value: order)
+    ..value(name: 'limit', value: limit);
 }

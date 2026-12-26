@@ -86,8 +86,8 @@ final class CrashReport with Parity {
     required this.context,
     String? stack,
     this.call,
-  }) : message = _cut(message, maxMessage),
-       stack = stack == null ? null : _cut(stack, maxStack);
+  }) : message = _cut(text: message, max: maxMessage),
+       stack = stack == null ? null : _cut(text: stack, max: maxStack);
 
   /// The crash [error] thrown at [stackTrace] is, now, on this platform,
   /// with the timed call it went out of and the device of the moment.
@@ -125,7 +125,7 @@ final class CrashReport with Parity {
 
   /// [text] cut to [max] code units, one fewer when the cut would split a
   /// surrogate pair.
-  static String _cut(String text, int max) {
+  static String _cut({required String text, required int max}) {
     if (text.length <= max) return text;
     return text.substring(0, _isHighSurrogate(text.codeUnitAt(max - 1)) ? max - 1 : max);
   }
@@ -134,13 +134,13 @@ final class CrashReport with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('occurredAt', occurredAt)
-    ..value('kind', kind)
-    ..value('type', type)
-    ..value('message', message)
-    ..value('stack', stack)
-    ..value('isFatal', isFatal)
-    ..value('platform', platform)
-    ..value('call', call)
-    ..value('context', context);
+    ..value(name: 'occurredAt', value: occurredAt)
+    ..value(name: 'kind', value: kind)
+    ..value(name: 'type', value: type)
+    ..value(name: 'message', value: message)
+    ..value(name: 'stack', value: stack)
+    ..value(name: 'isFatal', value: isFatal)
+    ..value(name: 'platform', value: platform)
+    ..value(name: 'call', value: call)
+    ..value(name: 'context', value: context);
 }
