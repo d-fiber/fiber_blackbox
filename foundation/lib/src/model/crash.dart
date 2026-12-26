@@ -74,7 +74,7 @@ final class Crash with Parity {
   final CrashPlatform platform;
 
   /// The timed call it went out of first, `null` when it went out of none.
-  /// `Chrono.instance.byId` reads it while it is kept.
+  /// `Chrono.instance.key` reads it while it is kept.
   final ServiceCallId? call;
 
   /// The contract of [call], such as `CartService`.
@@ -104,16 +104,16 @@ final class Crash with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('id', id)
-    ..value('occurredAt', occurredAt)
-    ..value('kind', kind)
-    ..value('type', type)
-    ..value('message', message)
-    ..value('stack', stack)
-    ..value('isFatal', isFatal)
-    ..value('platform', platform)
-    ..value('call', call)
-    ..value('service', service)
-    ..value('method', method)
-    ..value('context', context);
+    ..value(name: 'id', value: id)
+    ..value(name: 'occurredAt', value: occurredAt)
+    ..value(name: 'kind', value: kind)
+    ..value(name: 'type', value: type)
+    ..value(name: 'message', value: message)
+    ..value(name: 'stack', value: stack)
+    ..value(name: 'isFatal', value: isFatal)
+    ..value(name: 'platform', value: platform)
+    ..value(name: 'call', value: call)
+    ..value(name: 'service', value: service)
+    ..value(name: 'method', value: method)
+    ..value(name: 'context', value: context);
 }

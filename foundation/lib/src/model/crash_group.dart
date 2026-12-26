@@ -70,10 +70,10 @@ final class CrashGroup with Parity {
 
   @override
   void props(ParityProps props) => props
-    ..value('kind', kind)
-    ..value('type', type)
-    ..value('crashes', crashes)
-    ..value('fatal', fatal)
-    ..value('firstAt', firstAt)
-    ..value('lastAt', lastAt);
+    ..value(name: 'kind', value: kind)
+    ..value(name: 'type', value: type)
+    ..value(name: 'crashes', value: crashes)
+    ..value(name: 'fatal', value: fatal)
+    ..value(name: 'firstAt', value: firstAt)
+    ..value(name: 'lastAt', value: lastAt);
 }

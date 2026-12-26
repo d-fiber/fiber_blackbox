@@ -31,7 +31,6 @@ import 'package:collection/collection.dart';
 import 'package:fiber_blackbox/src/errors/blackbox_exception.dart';
 import 'package:fiber_blackbox/src/model/crash.dart';
 import 'package:fiber_blackbox/src/model/crash_group.dart';
-import 'package:fiber_blackbox/src/model/crash_id.dart';
 import 'package:fiber_blackbox/src/query/crash_query.dart';
 import 'package:fiber_blackbox/src/read/blackbox_observable.dart';
 import 'package:fiber_blackbox/src/store/blackbox_slot.dart';
@@ -55,18 +54,16 @@ final class CrashSelection extends BlackboxObservable<List<Crash>> {
   final CrashQuery query;
 
   /// The crashes [query] selects.
-  CrashSelection(this.query) : super(read: (store) => store.select(query), same: const ListEquality<Crash>().equals);
-
-  /// The crash [id], `null` when it is not kept.
-  static BlackboxObservable<Crash?> byId(CrashId id) => BlackboxObservable(read: (store) => store.byId(id));
+  CrashSelection(this.query)
+    : super(read: (store) => store.where(query).get(), same: const ListEquality<Crash>().equals);
 
   /// How many crashes match, whatever the limit.
-  BlackboxObservable<int> get count => BlackboxObservable(read: (store) => store.count(query));
+  BlackboxObservable<int> get count => BlackboxObservable(read: (store) => store.where(query).count());
 
   /// The crashes that match grouped by kind and type, the most frequent
   /// first, whatever the order and the limit.
   BlackboxObservable<List<CrashGroup>> get groups =>
-      BlackboxObservable(read: (store) => store.groups(query), same: const ListEquality<CrashGroup>().equals);
+      BlackboxObservable(read: (store) => store.where(query).groups(), same: const ListEquality<CrashGroup>().equals);
 
   /// Deletes the crashes that match, whatever the order and the limit, and
   /// answers how many it deleted.
@@ -76,6 +73,6 @@ final class CrashSelection extends BlackboxObservable<List<Crash>> {
   /// when the table cannot be written.
   int delete() {
     checkCrashQuery(query);
-    return blackboxSlot.read<int>((store) => store.delete(query));
+    return blackboxSlot.read<int>((store) => store.where(query).delete());
   }
 }

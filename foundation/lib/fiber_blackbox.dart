@@ -63,5 +63,6 @@ export 'package:fiber_blackbox/src/native/native_crashes.dart';
 export 'package:fiber_blackbox/src/query/crash_order.dart';
 export 'package:fiber_blackbox/src/query/crash_query.dart';
 export 'package:fiber_blackbox/src/read/blackbox_observable.dart';
+export 'package:fiber_blackbox/src/read/crash_at_key.dart';
 export 'package:fiber_blackbox/src/read/crash_selection.dart';
 export 'package:fiber_blackbox/src/store/blackbox_slot.dart';

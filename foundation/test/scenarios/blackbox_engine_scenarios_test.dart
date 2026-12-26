@@ -48,17 +48,17 @@ final class _Customer with Parity {
   _Customer(this.email);
 
   @override
-  void props(ParityProps props) => props.value('email', email);
+  void props(ParityProps props) => props.value(name: 'email', value: email);
 }
 
-Future<void> _startAt(DateTime now, {BlackboxOptions options = const BlackboxOptions()}) => withClock(
-  Clock.fixed(now),
+Future<void> _startEngine({BlackboxOptions options = const BlackboxOptions()}) => withClock(
+  Clock.fixed(_start),
   () => BlackboxEngine.instance.start(options: options, database: inMemoryDatabase(), keys: MemoryKeyStore()),
 );
 
-bool _recordAt(
-  DateTime now,
-  Object error, {
+bool _recordAt({
+  required DateTime now,
+  required Object error,
   CrashKind kind = CrashKind.dart,
   bool isFatal = false,
   StackTrace? stackTrace,
@@ -99,8 +99,8 @@ List<Crash> _read([CrashQuery query = const CrashQuery()]) => CrashSelection(que
 final MemoryKeyStore _keys = MemoryKeyStore();
 
 /// Starts the engine at [now] on [database], which a later start opens again.
-Future<void> _launchAt(
-  DateTime now, {
+Future<void> _launchAt({
+  required DateTime now,
   required CommonDatabase database,
   BlackboxOptions options = const BlackboxOptions(),
 }) =>
@@ -109,10 +109,11 @@ Future<void> _launchAt(
 /// Keeps a crash recorded at the first launch in [database], then stops the
 /// engine as the app closes.
 Future<void> _keepOldCrash(CommonDatabase database) async {
-  final held = await BlackboxTables.open(database: database, keys: _keys);
-  addTearDown(held.close);
-  await _launchAt(_start, database: database);
-  _recordAt(_start, StateError('old'));
+  final held = BlackboxTables();
+  await held.initialize(database: database, keys: _keys);
+  addTearDown(held.dispose);
+  await _launchAt(now: _start, database: database);
+  _recordAt(now: _start, error: StateError('old'));
   await BlackboxEngine.instance.stop();
 }
 
@@ -129,11 +130,11 @@ void main() {
 
   test('an error recorded is read back with its type, message, stack and device', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     DeviceSnapshots.instance.current = const DeviceSnapshot(batteryLevel: 9, isPowerSaving: true);
 
     // Act
-    final isKept = _recordAt(_start, StateError('cart is empty'));
+    final isKept = _recordAt(now: _start, error: StateError('cart is empty'));
 
     // Assert
     final crash = _read().single;
@@ -151,7 +152,7 @@ void main() {
 
   test('an error out of a timed call names that call', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     ChronoRecorder.instance.start(now: _start, capacity: 16);
     addTearDown(ChronoRecorder.instance.stop);
     Object? error;
@@ -165,7 +166,7 @@ void main() {
     }
 
     // Act
-    _recordAt(_start, error!);
+    _recordAt(now: _start, error: error!);
 
     // Assert
     final crash = _read().single;
@@ -177,10 +178,10 @@ void main() {
 
   test('the message of an object with Parity is not kept', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
 
     // Act
-    _recordAt(_start, _Customer('someone@example.com'));
+    _recordAt(now: _start, error: _Customer('someone@example.com'));
 
     // Assert
     final crash = _read().single;
@@ -190,43 +191,43 @@ void main() {
 
   test('the same error recorded twice is kept once', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final error = StateError('twice');
     final stackTrace = StackTrace.current;
 
     // Act
-    final first = _recordAt(_start, error, stackTrace: stackTrace);
-    final second = _recordAt(_start, error, stackTrace: stackTrace);
+    final isFirstKept = _recordAt(now: _start, error: error, stackTrace: stackTrace);
+    final isSecondKept = _recordAt(now: _start, error: error, stackTrace: stackTrace);
 
     // Assert
-    expect([first, second], [true, false]);
+    expect([isFirstKept, isSecondKept], [true, false]);
     expect(CrashSelection(const CrashQuery()).count.value, 1);
   });
 
   test('past the crashes of a minute, the others are counted in a warning', () async {
     // Arrange
-    await _startAt(_start, options: const BlackboxOptions(maxPerMinute: 2));
+    await _startEngine(options: const BlackboxOptions(maxPerMinute: 2));
     final before = Logan.recentEntries.value.length;
 
     // Act
-    final kept = [for (var index = 0; index < 3; index++) _recordAt(_start, 'crash $index')];
-    final later = _recordAt(_start.add(const Duration(minutes: 1)), 'crash 3');
+    final kept = [for (var index = 0; index < 3; index++) _recordAt(now: _start, error: 'crash $index')];
+    final isLaterKept = _recordAt(now: _start.add(const Duration(minutes: 1)), error: 'crash 3');
 
     // Assert
     final warnings = Logan.recentEntries.value.skip(before).where((entry) => entry.tag == BlackboxEngine.logTag);
     expect(kept, [true, true, false]);
-    expect(later, isTrue);
+    expect(isLaterKept, isTrue);
     expect(warnings.single.message, '1 crashes were not kept: more than 2 in a minute.');
   });
 
   test('the crashes recorded before the start are written at the start, up to the early capacity', () async {
     // Arrange
     final kept = [
-      for (var index = 0; index <= BlackboxEngine.earlyCapacity; index++) _recordAt(_start, 'early $index'),
+      for (var index = 0; index <= BlackboxEngine.earlyCapacity; index++) _recordAt(now: _start, error: 'early $index'),
     ];
 
     // Act
-    await _startAt(_start, options: const BlackboxOptions(maxPerMinute: 100));
+    await _startEngine(options: const BlackboxOptions(maxPerMinute: 100));
 
     // Assert
     expect(kept.where((isKept) => isKept), hasLength(BlackboxEngine.earlyCapacity));
@@ -235,7 +236,7 @@ void main() {
 
   test('the uncaught errors Logan sees are written, of Flutter and of Dart', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
 
     // Act
     for (final listener in [...Logan.uncaughtListeners]) {
@@ -254,7 +255,7 @@ void main() {
 
   test('the native crash file is written, its broken lines skipped', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final context = nativeCrashContext(const DeviceSnapshot(reachability: SnapshotReachability.offline));
     final text = [
       '{"kind":"signal","type":"SIGSEGV","time":${_start.millisecondsSinceEpoch},"platform":"ios","context":$context}',
@@ -289,15 +290,20 @@ void main() {
 
   test('the crashes are read and deleted by date, kind, type, outcome and device', () async {
     // Arrange
-    await _startAt(_start);
-    _recordAt(_start, StateError('a'));
+    await _startEngine();
+    _recordAt(now: _start, error: StateError('a'));
     DeviceSnapshots.instance.current = const DeviceSnapshot(
       reachability: SnapshotReachability.offline,
       batteryLevel: 5,
       isPowerSaving: true,
       isForeground: false,
     );
-    _recordAt(_start.add(const Duration(hours: 1)), const FormatException('b'), kind: CrashKind.flutter, isFatal: true);
+    _recordAt(
+      now: _start.add(const Duration(hours: 1)),
+      error: const FormatException('b'),
+      kind: CrashKind.flutter,
+      isFatal: true,
+    );
     final middle = _start.add(const Duration(minutes: 30));
 
     // Act
@@ -324,7 +330,7 @@ void main() {
     expect(device.single.isFatal, isTrue);
     expect(typed.single.kind, CrashKind.dart);
     expect(latest.single.type, 'FormatException');
-    expect([for (final group in groups) group.type], unorderedEquals(['StateError', 'FormatException']));
+    expect(groups.map((group) => group.type).toList(), unorderedEquals(['StateError', 'FormatException']));
     expect(groups.firstWhere((group) => group.type == 'FormatException').fatal, 1);
     expect(deleted, 1);
     expect(CrashSelection(const CrashQuery()).count.value, 1);
@@ -332,11 +338,11 @@ void main() {
 
   test('the groups count each kind and type, the most frequent first', () async {
     // Arrange
-    await _startAt(_start);
-    _recordAt(_start, StateError('a'));
-    _recordAt(_start.add(const Duration(minutes: 2)), StateError('b'));
-    _recordAt(_start.subtract(const Duration(minutes: 2)), StateError('c'));
-    _recordAt(_start, const FormatException('d'));
+    await _startEngine();
+    _recordAt(now: _start, error: StateError('a'));
+    _recordAt(now: _start.add(const Duration(minutes: 2)), error: StateError('b'));
+    _recordAt(now: _start.subtract(const Duration(minutes: 2)), error: StateError('c'));
+    _recordAt(now: _start, error: const FormatException('d'));
 
     // Act
     final groups = CrashSelection(const CrashQuery()).groups.value;
@@ -350,14 +356,14 @@ void main() {
 
   test('a crash is read by its id, null once deleted', () async {
     // Arrange
-    await _startAt(_start);
-    _recordAt(_start, StateError('a'));
+    await _startEngine();
+    _recordAt(now: _start, error: StateError('a'));
     final id = _read().single.id;
 
     // Act
-    final found = CrashSelection.byId(id).value;
+    final found = CrashAtKey(id).value;
     CrashSelection(const CrashQuery()).delete();
-    final gone = CrashSelection.byId(id).value;
+    final gone = CrashAtKey(id).value;
 
     // Assert
     expect(found?.id, id);
@@ -366,13 +372,13 @@ void main() {
 
   test('a selection followed on its stream gives each change', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final counts = <int>[];
     final subscription = CrashSelection(const CrashQuery()).count.stream.listen(counts.add);
     await pumpEventQueue();
 
     // Act
-    _recordAt(_start, StateError('a'));
+    _recordAt(now: _start, error: StateError('a'));
     await pumpEventQueue();
 
     // Assert
@@ -389,7 +395,7 @@ void main() {
     } on BlackboxException catch (error) {
       notStarted = error;
     }
-    await _startAt(_start);
+    await _startEngine();
 
     // Act
     Object? negative;
@@ -423,12 +429,12 @@ void main() {
       BlackboxOptions(maxPerMinute: 0),
     ]) {
       try {
-        await _startAt(_start, options: options);
+        await _startEngine(options: options);
       } on BlackboxException catch (error) {
         refused.add(error.code);
       }
     }
-    await _startAt(_start, options: const BlackboxOptions(keepFor: Duration(days: 45)));
+    await _startEngine(options: const BlackboxOptions(keepFor: Duration(days: 45)));
 
     // Assert
     final warnings = Logan.recentEntries.value.skip(before).where((entry) => entry.tag == BlackboxEngine.logTag);
@@ -443,7 +449,7 @@ void main() {
     const options = BlackboxOptions(isEnabled: false);
 
     // Act
-    await _startAt(_start, options: options);
+    await _startEngine(options: options);
 
     // Assert
     expect(BlackboxEngine.instance.isRecording.value, isFalse);
@@ -452,14 +458,14 @@ void main() {
 
   test('the oldest crashes past maxCrashes and past keepFor are deleted', () async {
     // Arrange
-    await _startAt(_start, options: const BlackboxOptions(maxCrashes: 2, keepFor: Duration(days: 1)));
-    _recordAt(_start, StateError('a'));
-    _recordAt(_start, StateError('b'));
-    _recordAt(_start, StateError('c'));
+    await _startEngine(options: const BlackboxOptions(maxCrashes: 2, keepFor: Duration(days: 1)));
+    _recordAt(now: _start, error: StateError('a'));
+    _recordAt(now: _start, error: StateError('b'));
+    _recordAt(now: _start, error: StateError('c'));
     final full = CrashSelection(const CrashQuery()).count.value;
 
     // Act
-    _recordAt(_start.add(const Duration(days: 2)), StateError('d'));
+    _recordAt(now: _start.add(const Duration(days: 2)), error: StateError('d'));
 
     // Assert
     expect(full, 2);
@@ -472,7 +478,7 @@ void main() {
     await _keepOldCrash(database);
 
     // Act
-    await _launchAt(_start.add(const Duration(days: 31)), database: database);
+    await _launchAt(now: _start.add(const Duration(days: 31)), database: database);
 
     // Assert
     expect(_read(), isEmpty);
@@ -484,7 +490,7 @@ void main() {
     await _keepOldCrash(database);
 
     // Act
-    await _launchAt(_start.add(const Duration(days: 29)), database: database);
+    await _launchAt(now: _start.add(const Duration(days: 29)), database: database);
 
     // Assert
     expect(_read().single.message, 'Bad state: old');
@@ -497,7 +503,7 @@ void main() {
 
     // Act
     await _launchAt(
-      _start.add(const Duration(days: 8)),
+      now: _start.add(const Duration(days: 8)),
       database: database,
       options: const BlackboxOptions(keepFor: Duration(days: 7)),
     );
@@ -513,7 +519,7 @@ void main() {
 
     // Act
     await _launchAt(
-      _start.add(const Duration(days: 6)),
+      now: _start.add(const Duration(days: 6)),
       database: database,
       options: const BlackboxOptions(keepFor: Duration(days: 7)),
     );
@@ -538,7 +544,7 @@ void main() {
     } on BlackboxException catch (error) {
       failure = error;
     }
-    final isKept = _recordAt(_start, StateError('lost'));
+    final isKept = _recordAt(now: _start, error: StateError('lost'));
 
     // Assert
     expect((failure as BlackboxException?)?.code, BlackboxErrorCode.unavailable);
@@ -547,7 +553,7 @@ void main() {
 
   test('a native line whose time is not a date is skipped, and the lines around it are kept', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final text = [
       _nativeLine(time: 9000000000000000, type: 'SIGSEGV'),
       _nativeLine(time: _start.millisecondsSinceEpoch, type: 'SIGABRT'),
@@ -564,7 +570,7 @@ void main() {
 
   test('a native crash file of random lines never throws', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final random = Random(162);
     final values = <Object?>[
       null,
@@ -598,13 +604,13 @@ void main() {
 
   test('a clock set back starts a new minute for the rate of the crashes', () async {
     // Arrange
-    await _startAt(_start, options: const BlackboxOptions(maxPerMinute: 1));
-    _recordAt(_start, StateError('first'));
+    await _startEngine(options: const BlackboxOptions(maxPerMinute: 1));
+    _recordAt(now: _start, error: StateError('first'));
     final setBack = _start.subtract(const Duration(hours: 1));
 
     // Act
-    final isFirstAfterSetBackKept = _recordAt(setBack, StateError('second'));
-    final isLaterKept = _recordAt(setBack.add(const Duration(minutes: 5)), StateError('third'));
+    final isFirstAfterSetBackKept = _recordAt(now: setBack, error: StateError('second'));
+    final isLaterKept = _recordAt(now: setBack.add(const Duration(minutes: 5)), error: StateError('third'));
 
     // Assert
     expect(isFirstAfterSetBackKept, isTrue);
@@ -614,8 +620,8 @@ void main() {
   test('two starts at once leave a single listener of uncaught errors, and none once stopped', () async {
     // Arrange
     final before = Logan.uncaughtListeners.length;
-    final first = _startAt(_start);
-    final second = _startAt(_start);
+    final first = _startEngine();
+    final second = _startEngine();
     await Future.wait([first, second]);
     final whileStarted = Logan.uncaughtListeners.length;
 
@@ -630,7 +636,7 @@ void main() {
   test('a stop asked while the start opens the table leaves the capture stopped', () async {
     // Arrange
     final before = Logan.uncaughtListeners.length;
-    final starting = _startAt(_start);
+    final starting = _startEngine();
 
     // Act
     await BlackboxEngine.instance.stop();
@@ -644,11 +650,11 @@ void main() {
 
   test('the crashes kept never pass maxCrashes, even in a burst', () async {
     // Arrange
-    await _startAt(_start, options: const BlackboxOptions(maxCrashes: 5, maxPerMinute: 1000));
+    await _startEngine(options: const BlackboxOptions(maxCrashes: 5, maxPerMinute: 1000));
 
     // Act
     for (var index = 0; index < 40; index++) {
-      _recordAt(_start, StateError('burst $index'));
+      _recordAt(now: _start, error: StateError('burst $index'));
     }
 
     // Assert
@@ -659,13 +665,13 @@ void main() {
 
   test('the same const error thrown twice from two places is kept twice', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final first = _caught(_throwBadFormat);
     final second = _caught(_throwBadFormat);
 
     // Act
-    _recordAt(_start, first);
-    final isSecondKept = _recordAt(_start.add(const Duration(minutes: 10)), second);
+    _recordAt(now: _start, error: first);
+    final isSecondKept = _recordAt(now: _start.add(const Duration(minutes: 10)), error: second);
 
     // Assert
     expect(isSecondKept, isTrue);
@@ -674,11 +680,11 @@ void main() {
 
   test('a message cut at its most characters never ends on half an emoji', () async {
     // Arrange
-    await _startAt(_start);
+    await _startEngine();
     final message = '${'a' * (CrashReport.maxMessage - 1)}\u{1F600}';
 
     // Act
-    _recordAt(_start, _Said(message));
+    _recordAt(now: _start, error: _Said(message));
     final stored = _read().single.message;
 
     // Assert

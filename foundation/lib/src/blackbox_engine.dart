@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:clock/clock.dart';
 import 'package:fiber_blackbox/gen/database/tables.g.dart';
@@ -58,7 +57,7 @@ import 'package:sqlite3/common.dart';
 ///
 /// Once started, every error Logan sees uncaught is written: those of
 /// Flutter and those of Dart outside a frame. It never throws into the app:
-/// a write that fails is printed and the crash lost.
+/// a write that fails is logged and the crash lost.
 final class BlackboxEngine {
   /// The engine of the app.
   static final BlackboxEngine instance = BlackboxEngine();
@@ -69,7 +68,6 @@ final class BlackboxEngine {
 
   /// The tag of the warnings it writes to the logs.
   static const LogTag logTag = LogTag('blackbox');
-
   final ObservableBoolean _isRecording = ObservableBoolean();
   final List<CrashReport> _early = [];
   final Expando<Set<String>> _recorded = Expando('the stack traces an error was already recorded at');
@@ -83,16 +81,16 @@ final class BlackboxEngine {
   /// Whether crashes are captured now, and as it changes.
   Observable<bool> get isRecording => _isRecording.observable();
 
-  /// Opens the table, deletes the crashes older than the options keep,
+  /// Sets the table up, deletes the crashes older than the options keep,
   /// writes the crashes recorded before, and captures every uncaught error
   /// from now on, as [options] says.
   ///
   /// A `keepFor` longer than 30 days keeps the crashes 30 days and writes a
   /// warning to the logs. [database] and [keys] replace the database file
   /// and the key store of the system, for a test. Calling it while started
-  /// does nothing, and calling it while a start is opening the table waits
-  /// for that start. A [stop] asked while the table opens wins: the table
-  /// is closed again and nothing is captured.
+  /// does nothing, and calling it while a start sets the table up waits
+  /// for that start. A [stop] asked while the table is set up wins: the
+  /// table is released again and nothing is captured.
   ///
   /// Throws a [BlackboxException] of code [BlackboxErrorCode.invalidOptions]
   /// for a `keepFor` that is not positive, or a `maxCrashes` or a
@@ -107,16 +105,16 @@ final class BlackboxEngine {
     final starting = _starting;
     if (starting != null) return starting;
     if (blackboxSlot.store != null || !options.isEnabled) return;
-    final opening = _open(options: options, database: database, keys: keys);
-    _starting = opening;
+    final setup = _initialize(options: options, database: database, keys: keys);
+    _starting = setup;
     try {
-      await opening;
+      await setup;
     } finally {
       _starting = null;
     }
   }
 
-  Future<void> _open({
+  Future<void> _initialize({
     required BlackboxOptions options,
     required CommonDatabase? database,
     required DatabaseKeyStore keys,
@@ -128,9 +126,11 @@ final class BlackboxEngine {
       );
     }
     final generation = _generation;
-    final store = BlackboxStore(await BlackboxTables.open(database: database, keys: keys));
+    final tables = BlackboxTables();
+    await tables.initialize(database: database, keys: keys);
+    final store = BlackboxStore(tables);
     if (generation != _generation) {
-      await _close(store);
+      await _dispose(store);
       return;
     }
     _options = options;
@@ -190,7 +190,7 @@ final class BlackboxEngine {
     return _write(store: store, reports: reports) ? reports.length : 0;
   }
 
-  /// Stops the capture and closes the table. Does nothing while stopped,
+  /// Stops the capture and releases the table. Does nothing while stopped,
   /// and never throws.
   Future<void> stop() async {
     _generation++;
@@ -202,14 +202,14 @@ final class BlackboxEngine {
     final store = blackboxSlot.store;
     if (store == null) return;
     blackboxSlot.store = null;
-    await _close(store);
+    await _dispose(store);
   }
 
-  static Future<void> _close(BlackboxStore store) async {
+  static Future<void> _dispose(BlackboxStore store) async {
     try {
-      await store.close();
+      await store.dispose();
     } on Object catch (failure, stackTrace) {
-      _print(message: 'The table of the crashes could not be closed.', failure: failure, stackTrace: stackTrace);
+      _warn(message: 'The table of the crashes could not be released.', failure: failure, stackTrace: stackTrace);
     }
   }
 
@@ -253,7 +253,7 @@ final class BlackboxEngine {
         ..trim(before: clock.now().subtract(_options.effectiveKeepFor), max: _options.maxCrashes);
       return true;
     } on Object catch (failure, stackTrace) {
-      _print(message: 'A crash could not be written.', failure: failure, stackTrace: stackTrace);
+      _warn(message: 'A crash could not be written.', failure: failure, stackTrace: stackTrace);
       return false;
     }
   }
@@ -262,7 +262,7 @@ final class BlackboxEngine {
     try {
       store.trim(before: clock.now().subtract(_options.effectiveKeepFor), max: _options.maxCrashes);
     } on Object catch (failure, stackTrace) {
-      _print(message: 'The old crashes could not be deleted.', failure: failure, stackTrace: stackTrace);
+      _warn(message: 'The old crashes could not be deleted.', failure: failure, stackTrace: stackTrace);
     }
   }
 
@@ -289,6 +289,6 @@ final class BlackboxEngine {
     }
   }
 
-  static void _print({required String message, required Object failure, required StackTrace stackTrace}) =>
-      developer.log(message, name: 'blackbox', level: 900, error: failure, stackTrace: stackTrace);
+  static void _warn({required String message, required Object failure, required StackTrace stackTrace}) =>
+      Logan.warning(message: message, error: failure, stackTrace: stackTrace, tag: logTag);
 }

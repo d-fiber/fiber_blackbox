@@ -1,3 +1,33 @@
+## 3.0.0
+
+### Breaking changes
+
+The crash of one id is read through `CrashAtKey`, and the store under the reads names its crashes with a selector, then says what to do with them: `store.where(query).get()`, `store.key(id).get()`. Migration: replace each name as the table below says.
+
+| Removed | Replacement |
+|---|---|
+| `CrashSelection.byId(id)` | `CrashAtKey(id)` |
+| `BlackboxStore.select(query)` | `BlackboxStore.where(query).get()` |
+| `BlackboxStore.count(query)` | `BlackboxStore.where(query).count()` |
+| `BlackboxStore.groups(query)` | `BlackboxStore.where(query).groups()` |
+| `BlackboxStore.delete(query)` | `BlackboxStore.where(query).delete()` |
+| `BlackboxStore.byId(id)` | `BlackboxStore.key(id).get()` |
+| `BlackboxStore.close()` | `BlackboxStore.dispose()` |
+| `await BlackboxTables.open(database:, keys:)` | `final tables = BlackboxTables(); await tables.initialize(database:, keys:);` |
+| `await BlackboxTables.inMemory(clock:)` | `final tables = BlackboxTables(); await tables.initialize(isInMemory: true, clock:);` |
+| `BlackboxTables.close()` | `await BlackboxTables.dispose()` |
+
+* `BlackboxEngine.start` takes the `DatabaseKeyStore` of `fiber_database` 3, whose `read()` and `write(key)` are now `get()` and `save(key)`.
+* `BlackboxObservable` and `BlackboxEngine.isRecording` are the observables of `fiber_observable` 4.
+* `BlackboxEngine.logTag` is the `LogTag` of `fiber_log` 5.
+* `Crash.call` is the `ServiceCallId` of `fiber_chrono` 3.
+* The `toString` of `BlackboxOptions`, `Crash`, `CrashGroup`, `CrashId`, `CrashQuery` and `CrashReport` escapes the texts it quotes, as `fiber_parity` 3.0.0 does: a backslash, a quote, a line break or a control character in a text no longer reads as another field. Texts without them print as before.
+* A failed write, deletion or release of the table is written to the logs as a warning tagged `blackbox`, instead of to the console.
+
+### Dependencies
+
+* Requires `fiber_chrono` 3.0.0, `fiber_database` 3.1.0, `fiber_log` 5.0.0, `fiber_observable` 4.0.1 and `fiber_parity` 3.0.0, their latest versions. The table `blackbox_crashes` is unchanged: the crashes a device already keeps read back as they were written.
+
 ## 2.0.2
 
 * Fixes `BlackboxEngine.record` for an error thrown again, such as a `const` error or a cached one: it is kept each time it is thrown from elsewhere, instead of once per launch. One throw that reaches two handlers, at the same stack trace, is still kept once.
