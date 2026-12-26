@@ -33,7 +33,7 @@ import 'package:fiber_blackbox/fiber_blackbox.dart';
 /// read or delete them.
 ///
 /// ```dart
-/// BlackboxWriter.instance.record(error, stackTrace: stackTrace);
+/// BlackboxWriter.instance.record(error: error, stackTrace: stackTrace);
 /// ```
 ///
 /// An error written before the services start the capture is kept in
@@ -45,6 +45,6 @@ final class BlackboxWriter {
   /// Keeps [error], thrown at [stackTrace] while Flutter built, laid out or
   /// painted, as a crash that did not end the app, and answers whether it
   /// was kept.
-  bool record(Object error, {StackTrace? stackTrace}) =>
+  bool record({required Object error, StackTrace? stackTrace}) =>
       BlackboxEngine.instance.record(error: error, stackTrace: stackTrace, kind: CrashKind.flutter, isFatal: false);
 }

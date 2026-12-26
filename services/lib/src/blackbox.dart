@@ -46,7 +46,7 @@ import 'package:sqlite3/common.dart';
 /// ```dart
 /// final last = Blackbox.instance.latest(10).value;
 /// Blackbox.instance.fatal.count.stream.listen(showFatalCount);
-/// Blackbox.instance.ofType('StateError').groups.value;
+/// Blackbox.instance.type('StateError').groups.value;
 /// Blackbox.instance.before(DateTime.now().subtract(const Duration(days: 7))).delete();
 /// ```
 ///
@@ -68,6 +68,16 @@ final class Blackbox {
   /// Whether crashes are captured now, and as it changes.
   Observable<bool> get isRecording => BlackboxEngine.instance.isRecording;
 
+  /// Whether [initialize] has started the capture, and as it changes: the
+  /// reads throw a [BlackboxException] of code `notInitialized` while it is
+  /// `false`, before [initialize], after [dispose] and when the options
+  /// turn the capture off.
+  ///
+  /// ```dart
+  /// if (Blackbox.instance.isInitialized.value) showGroups(Blackbox.instance.all.groups.value);
+  /// ```
+  Observable<bool> get isInitialized => BlackboxEngine.instance.isRecording;
+
   /// Every crash kept, the latest first.
   CrashSelection get all => where(const CrashQuery());
 
@@ -85,19 +95,19 @@ final class Blackbox {
   CrashSelection before(DateTime time) => where(CrashQuery(to: time));
 
   /// The crashes of [kind], the latest first.
-  CrashSelection ofKind(CrashKind kind) => where(CrashQuery(kinds: [kind]));
+  CrashSelection kind(CrashKind kind) => where(CrashQuery(kinds: [kind]));
 
   /// The crashes of [type], such as `StateError` or `SIGSEGV`, the latest
   /// first.
-  CrashSelection ofType(String type) => where(CrashQuery(types: [type]));
+  CrashSelection type(String type) => where(CrashQuery(types: [type]));
 
   /// The crashes that went out of a call of the contract [service], the
   /// latest first.
-  CrashSelection ofService(String service) => where(CrashQuery(services: [service]));
+  CrashSelection service(String service) => where(CrashQuery(services: [service]));
 
   /// The crashes that went out of a call of [service].[method], the latest
   /// first.
-  CrashSelection ofMethod({required String service, required String method}) =>
+  CrashSelection method({required String service, required String method}) =>
       where(CrashQuery(services: [service], method: method));
 
   /// The crashes that ended the app, the latest first.
@@ -112,7 +122,7 @@ final class Blackbox {
   CrashSelection where(CrashQuery query) => CrashSelection(query);
 
   /// The crash [id], `null` when it is not kept.
-  BlackboxObservable<Crash?> byId(CrashId id) => CrashSelection.byId(id);
+  CrashAtKey key(CrashId id) => CrashAtKey(id);
 
   /// Keeps [error], thrown at [stackTrace], as a crash that did not end
   /// the app, and answers whether it was kept: an error a service caught
@@ -122,10 +132,10 @@ final class Blackbox {
   /// try {
   ///   await sync();
   /// } on SyncException catch (error, stackTrace) {
-  ///   Blackbox.instance.record(error, stackTrace: stackTrace);
+  ///   Blackbox.instance.record(error: error, stackTrace: stackTrace);
   /// }
   /// ```
-  bool record(Object error, {StackTrace? stackTrace}) =>
+  bool record({required Object error, StackTrace? stackTrace}) =>
       BlackboxEngine.instance.record(error: error, stackTrace: stackTrace, kind: CrashKind.dart, isFatal: false);
 
   /// Keeps the error of a background isolate that only its text reached,
@@ -160,6 +170,6 @@ final class Blackbox {
     DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
   }) => BlackboxEngine.instance.start(options: options, database: database, keys: keys);
 
-  /// Stops the capture and closes the table.
+  /// Stops the capture and releases the table.
   Future<void> dispose() => BlackboxEngine.instance.stop();
 }

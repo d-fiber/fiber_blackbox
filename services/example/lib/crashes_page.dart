@@ -41,11 +41,10 @@ final class CrashesPage extends StatelessWidget {
     appBar: AppBar(title: const Text('Crashes')),
     body: StreamBuilder<List<Crash>>(
       stream: Blackbox.instance.latest(20).stream,
-      builder: (context, snapshot) => ListView(
-        children: [
-          for (final crash in snapshot.data ?? const <Crash>[])
-            ListTile(title: Text(crash.type), subtitle: Text(crash.message)),
-        ],
+      builder: (_, snapshot) => ListView(
+        children: (snapshot.data ?? const <Crash>[])
+            .map((crash) => ListTile(title: Text(crash.type), subtitle: Text(crash.message)))
+            .toList(),
       ),
     ),
     floatingActionButton: const FloatingActionButton(
@@ -55,5 +54,5 @@ final class CrashesPage extends StatelessWidget {
     ),
   );
 
-  static void _keepError() => Blackbox.instance.record(const FormatException('The cart could not be read.'));
+  static void _keepError() => Blackbox.instance.record(error: const FormatException('The cart could not be read.'));
 }

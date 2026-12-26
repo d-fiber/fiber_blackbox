@@ -1,3 +1,17 @@
+## 2.0.0
+
+### Breaking changes
+
+* `BlackboxWriter.record` takes its error by name, as every function of two parameters or more does: write `BlackboxWriter.instance.record(error: error, stackTrace: stackTrace)`.
+
+| Removed | Replacement |
+|---|---|
+| `BlackboxWriter.instance.record(error, stackTrace:)` | `BlackboxWriter.instance.record(error: error, stackTrace:)` |
+
+### Dependencies
+
+* Requires `fiber_blackbox` 3.0.0 or later, its latest version, and tests with `fiber_database` 3.1.0.
+
 ## 1.0.3
 
 * Requires `fiber_blackbox` 2.0.2 or later, its latest version. The API is unchanged.

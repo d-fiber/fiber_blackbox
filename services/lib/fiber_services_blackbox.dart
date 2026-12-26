@@ -45,6 +45,7 @@ export 'package:fiber_blackbox/fiber_blackbox.dart'
         BlackboxObservable,
         BlackboxOptions,
         Crash,
+        CrashAtKey,
         CrashGroup,
         CrashId,
         CrashKind,
