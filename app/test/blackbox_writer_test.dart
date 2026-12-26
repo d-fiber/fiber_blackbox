@@ -43,7 +43,7 @@ void main() {
     const error = FormatException('broken row');
 
     // Act
-    final isKept = BlackboxWriter.instance.record(error, stackTrace: StackTrace.current);
+    final isKept = BlackboxWriter.instance.record(error: error, stackTrace: StackTrace.current);
 
     // Assert
     final crash = CrashSelection(const CrashQuery()).value.single;

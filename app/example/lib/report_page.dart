@@ -49,7 +49,8 @@ final class _ReportPageState extends State<ReportPage> {
     body: Center(child: Text(_isKept ? 'Error kept' : 'No error')),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Write an error',
-      onPressed: () => setState(() => _isKept = BlackboxWriter.instance.record(const FormatException('broken row'))),
+      onPressed: () =>
+          setState(() => _isKept = BlackboxWriter.instance.record(error: const FormatException('broken row'))),
       child: const Icon(Icons.report),
     ),
   );

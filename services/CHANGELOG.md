@@ -1,3 +1,30 @@
+## 3.0.0
+
+### Breaking changes
+
+Every read of `Blackbox` names its crashes with a selector named after what it selects: `Blackbox.instance.kind(CrashKind.dart)`, `Blackbox.instance.key(id)`. `record` takes its error by name. Migration: replace each name as the table below says.
+
+| Removed | Replacement |
+|---|---|
+| `Blackbox.instance.ofKind(kind)` | `Blackbox.instance.kind(kind)` |
+| `Blackbox.instance.ofType(type)` | `Blackbox.instance.type(type)` |
+| `Blackbox.instance.ofService(service)` | `Blackbox.instance.service(service)` |
+| `Blackbox.instance.ofMethod(service:, method:)` | `Blackbox.instance.method(service:, method:)` |
+| `Blackbox.instance.byId(id)` | `Blackbox.instance.key(id)` |
+| `Blackbox.instance.record(error, stackTrace:)` | `Blackbox.instance.record(error: error, stackTrace:)` |
+
+* `Blackbox.initialize` takes the `DatabaseKeyStore` of `fiber_database` 3, whose `read()` and `write(key)` are now `get()` and `save(key)`.
+* The classes re-exported from `fiber_blackbox` 3.0.0 and `fiber_chrono` 3.0.0 follow them: `BlackboxObservable` is an observable of `fiber_observable` 4, and the `toString` of `BlackboxOptions`, `Crash`, `CrashGroup`, `CrashId`, `CrashQuery`, `DeviceSnapshot` and `ServiceCallId` escapes the texts it quotes, as `fiber_parity` 3.0.0 does.
+
+### Features
+
+* `Blackbox.instance.isInitialized`, whether `initialize` has started the capture, as an `Observable<bool>`: the reads throw a `BlackboxException` of code `notInitialized` while it is `false`.
+* `CrashAtKey`, re-exported from `fiber_blackbox`: the crash of one id.
+
+### Dependencies
+
+* Requires `fiber_blackbox` 3.0.0, `fiber_chrono` 3.0.0 and `fiber_database` 3.1.0, their latest versions.
+
 ## 2.0.1
 
 * Requires `fiber_blackbox` 2.0.2 and `fiber_chrono` 2.0.2 or later, their latest versions: a `const` error thrown again is kept, a cut never ends on half a character, and the slow-call warnings come back after a clock set back. The API is unchanged.

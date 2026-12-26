@@ -29,7 +29,7 @@ flutter pub add fiber_app_blackbox
 ## Quick start
 
 ```dart
-BlackboxWriter.instance.record(error, stackTrace: stackTrace);
+BlackboxWriter.instance.record(error: error, stackTrace: stackTrace);
 ```
 
 See [`example/lib/main.dart`](https://github.com/d-fiber/fiber_blackbox/blob/main/app/example/lib/main.dart) for a small screen built on it.

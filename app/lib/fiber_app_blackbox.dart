@@ -31,7 +31,7 @@
 /// `BlackboxWriter`, which can neither read nor delete them.
 ///
 /// ```dart
-/// BlackboxWriter.instance.record(error, stackTrace: stackTrace);
+/// BlackboxWriter.instance.record(error: error, stackTrace: stackTrace);
 /// ```
 library;
 

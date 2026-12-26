@@ -44,13 +44,13 @@ void main() {
     const error = FormatException('bad cart');
 
     // Act
-    final isKept = _blackbox.record(error, stackTrace: StackTrace.current);
+    final isKept = _blackbox.record(error: error, stackTrace: StackTrace.current);
 
     // Assert
     expect(isKept, isTrue);
     expect(_blackbox.isRecording.value, isTrue);
-    expect(_blackbox.ofKind(CrashKind.dart).value.single.message, 'FormatException: bad cart');
-    expect(_blackbox.ofType('FormatException').count.value, 1);
+    expect(_blackbox.kind(CrashKind.dart).value.single.message, 'FormatException: bad cart');
+    expect(_blackbox.type('FormatException').count.value, 1);
     expect(_blackbox.latest(1).value, hasLength(1));
     expect(_blackbox.all.groups.value.single.crashes, 1);
   });
@@ -64,7 +64,7 @@ void main() {
     final ingested = _blackbox.ingest(text);
 
     // Assert
-    final isolate = _blackbox.ofKind(CrashKind.isolate).value.single;
+    final isolate = _blackbox.kind(CrashKind.isolate).value.single;
     expect(isKept, isTrue);
     expect(ingested, 1);
     expect(isolate.type, 'RemoteError');
@@ -74,7 +74,7 @@ void main() {
 
   test('the crashes are read and deleted after, before and between dates', () {
     // Arrange
-    _blackbox.record(StateError('now'));
+    _blackbox.record(error: StateError('now'));
     final occurredAt = _blackbox.all.value.single.occurredAt;
 
     // Act
@@ -91,17 +91,29 @@ void main() {
 
   test('the crashes by service, offline and by id are read', () {
     // Arrange
-    _blackbox.record(StateError('kept'));
+    _blackbox.record(error: StateError('kept'));
     final id = _blackbox.all.value.single.id;
 
     // Act
-    final byService = _blackbox.ofService('CartService').count.value;
-    final byMethod = _blackbox.ofMethod(service: 'CartService', method: 'load').count.value;
+    final byService = _blackbox.service('CartService').count.value;
+    final byMethod = _blackbox.method(service: 'CartService', method: 'load').count.value;
     final offline = _blackbox.offline.count.value;
-    final crash = _blackbox.byId(id).value;
+    final crash = _blackbox.key(id).value;
 
     // Assert
     expect([byService, byMethod, offline], [0, 0, 0]);
     expect(crash?.message, 'Bad state: kept');
+  });
+
+  test('isInitialized is true once initialized, and false once disposed', () async {
+    // Arrange
+    final isInitializedBefore = _blackbox.isInitialized.value;
+
+    // Act
+    await _blackbox.dispose();
+
+    // Assert
+    expect(isInitializedBefore, isTrue);
+    expect(_blackbox.isInitialized.value, isFalse);
   });
 }
